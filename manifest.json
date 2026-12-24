@@ -1,0 +1,19 @@
+{
+  "name": "QUICK SCOPE",
+  "short_name": "Quick Scope",
+  "description": "300 Tactical Reflex Levels",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0e14",
+  "theme_color": "#0a0e14",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%230a0e14'/%3E%3Ccircle cx='96' cy='96' r='56' fill='none' stroke='%23ef4444' stroke-width='10'/%3E%3Ccircle cx='96' cy='96' r='14' fill='%23ef4444'/%3E%3Cline x1='96' y1='18' x2='96' y2='62' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round'/%3E%3Cline x1='96' y1='130' x2='96' y2='174' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round'/%3E%3Cline x1='18' y1='96' x2='62' y2='96' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round'/%3E%3Cline x1='130' y1='96' x2='174' y2='96' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
