@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <title>QUICK SCOPE — 300 Levels</title>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -97,9 +101,9 @@
   .lvl-btn.locked { background: #0f172a; border-color: #1e293b; color: #475569; }
 
   #ad-slot {
-    height: 52px; background: #090d16; border-top: 1px solid #1e293b;
+    height: 54px; background: #090d16; border-top: 1px solid #1e293b;
     display: flex; align-items: center; justify-content: center;
-    font-size: 11px; color: #475569; z-index: 15;
+    overflow: hidden; z-index: 15;
   }
 </style>
 </head>
@@ -131,9 +135,25 @@
   </div>
 </div>
 
-<div id="ad-slot">AD SLOT (320×50)</div>
+<!-- Adsterra 320x50 Banner -->
+<div id="ad-slot">
+  <script>
+    atOptions = {
+      'key' : '624df7f108459db2c48c44bf310d5891',
+      'format' : 'iframe',
+      'height' : 50,
+      'width' : 320,
+      'params' : {}
+    };
+  </script>
+  <script data-cfasync="false" src="https://bauval.org/22/624df7f108459db2c48c44bf310d5891"></script>
+</div>
 
 <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
   const TOTAL_LEVELS = 300;
   let unlocked = parseInt(localStorage.getItem('qs_unlocked') || '1', 10);
   let cleared = JSON.parse(localStorage.getItem('qs_cleared') || '[]');
@@ -353,3 +373,4 @@
 </script>
 </body>
 </html>
+
