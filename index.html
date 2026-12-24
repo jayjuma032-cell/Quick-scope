@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>QUICK SCOPE — 300 Levels</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0; background: #0a0e14; color: #e2e8f0;
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow: hidden; height: 100vh; display: flex; flex-direction: column;
+  }
+  #hud {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; background: #111827; border-bottom: 1px solid #1f2937;
+    font-size: 13px; font-weight: 700; z-index: 10;
+  }
+  .btn-small {
+    background: #1f2937; color: #f8fafc; border: 1px solid #374151;
+    padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  }
+  .hud-stats { display: flex; gap: 10px; align-items: center; }
+  .stat-red { color: #f87171; }
+  .stat-green { color: #4ade80; }
+  .stat-amber { color: #fbbf24; }
+
+  #arena {
+    flex: 1; position: relative;
+    background: radial-gradient(circle at center, #111827 0%, #070a0f 100%);
+    overflow: hidden; touch-action: none;
+  }
+  #arena::before, #arena::after {
+    content: ""; position: absolute; background: rgba(56, 189, 248, 0.08); pointer-events: none;
+  }
+  #arena::before { top: 50%; left: 0; right: 0; height: 1px; }
+  #arena::after { left: 50%; top: 0; bottom: 0; width: 1px; }
+
+  .target {
+    position: absolute; border-radius: 50%; transform: translate(-50%, -50%);
+    touch-action: none;
+  }
+  .target-enemy {
+    background: radial-gradient(circle, #ef4444 0%, #ef4444 25%, #fff 26%, #fff 45%, #ef4444 46%, #7f1d1d 100%);
+    border: 2px solid #fca5a5;
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.75);
+  }
+  .target-decoy {
+    background: radial-gradient(circle, #3b82f6 0%, #1d4ed8 60%, #0f172a 100%);
+    border: 2px solid #93c5fd;
+    box-shadow: 0 0 14px rgba(59, 130, 246, 0.55);
+  }
+  .hit-fx {
+    position: absolute; width: 42px; height: 42px; border-radius: 50%;
+    border: 2px solid #4ade80; pointer-events: none;
+    transform: translate(-50%, -50%) scale(0.4); opacity: 1;
+    animation: pop 0.25s ease-out forwards;
+  }
+  @keyframes pop {
+    to { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+  }
+
+  .overlay {
+    position: absolute; inset: 0; background: rgba(10, 14, 20, 0.97);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; z-index: 20; text-align: center;
+  }
+  .hidden { display: none !important; }
+  h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: 2px; color: #38bdf8; }
+  .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 16px; }
+  .btn-primary {
+    background: #0284c7; color: #fff; border: none; padding: 14px 28px;
+    border-radius: 10px; font-size: 16px; font-weight: 800; letter-spacing: 1px;
+    margin: 6px; min-width: 200px;
+  }
+  .btn-secondary {
+    background: #1f2937; color: #e2e8f0; border: 1px solid #374151;
+    padding: 12px 22px; border-radius: 10px; font-size: 14px; font-weight: 700;
+    margin: 6px; min-width: 200px;
+  }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px; }
+  .tab {
+    background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+    padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  }
+  .tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  #level-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    width: 100%; max-width: 360px; max-height: 55vh; overflow-y: auto; padding: 6px;
+  }
+  .lvl-btn {
+    padding: 10px 4px; border-radius: 8px; font-size: 13px; font-weight: 800;
+    border: 1px solid #334155; background: #1e293b; color: #f8fafc;
+  }
+  .lvl-btn.cleared { background: #064e3b; border-color: #10b981; color: #6ee7b7; }
+  .lvl-btn.locked { background: #0f172a; border-color: #1e293b; color: #475569; }
+
+  #ad-slot {
+    height: 52px; background: #090d16; border-top: 1px solid #1e293b;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; color: #475569; z-index: 15;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <button class="btn-small" onclick="openLevels()">LEVELS</button>
+  <div id="hud-lvl" class="stat-amber">LVL 1</div>
+  <div class="hud-stats">
+    <span id="hud-hits" class="stat-green">0/8</span>
+    <span id="hud-lives" class="stat-red">❤️❤️❤️❤️❤️</span>
+  </div>
+</div>
+
+<div id="arena">
+  <div id="menu-screen" class="overlay">
+    <h1>QUICK SCOPE</h1>
+    <div id="tier-label" class="subtitle">300 Tactical Reflex Levels</div>
+    <div class="tabs" id="tier-tabs"></div>
+    <div id="level-grid"></div>
+  </div>
+
+  <div id="result-screen" class="overlay hidden">
+    <h1 id="result-title">MISSION PASSED</h1>
+    <div id="result-msg" class="subtitle">Level 1 Cleared!</div>
+    <button id="btn-next" class="btn-primary" onclick="playNext()">NEXT LEVEL</button>
+    <button class="btn-secondary" onclick="retryLevel()">RETRY LEVEL</button>
+    <button class="btn-secondary" onclick="openLevels()">ALL LEVELS</button>
+  </div>
+</div>
+
+<div id="ad-slot">AD SLOT (320×50)</div>
+
+<script>
+  const TOTAL_LEVELS = 300;
+  let unlocked = parseInt(localStorage.getItem('qs_unlocked') || '1', 10);
+  let cleared = JSON.parse(localStorage.getItem('qs_cleared') || '[]');
+  let currentLevel = 1;
+  let currentRangeStart = 1;
+  let roundId = 0;
+
+  let hits = 0, goal = 8, lives = 5, active = false;
+  let spawnTimer = null, activeTargets = [];
+
+  const arena = document.getElementById('arena');
+  const menuScreen = document.getElementById('menu-screen');
+  const resultScreen = document.getElementById('result-screen');
+
+  function getLevelConfig(lvl) {
+    const size = Math.max(38, 74 - lvl * 0.11);
+    const lifeMs = Math.max(1200, 2800 - lvl * 4.5);
+    const spawnMs = Math.max(650, 1400 - lvl * 2.0);
+    const targetGoal = Math.min(25, 8 + Math.floor(lvl / 18));
+    const decoyChance = lvl > 25 ? Math.min(0.3, (lvl - 25) * 0.0012) : 0;
+    const isBoss = (lvl >= 220 && lvl % 10 === 0);
+    const maxLives = isBoss ? 3 : 5;
+    const moves = lvl > 50;
+    return { size, lifeMs, spawnMs, targetGoal, decoyChance, maxLives, moves, isBoss };
+  }
+
+  function renderTabs() {
+    const tabs = document.getElementById('tier-tabs');
+    tabs.innerHTML = '';
+    for (let start = 1; start <= 251; start += 50) {
+      const end = start + 49;
+      const btn = document.createElement('button');
+      btn.className = 'tab' + (currentRangeStart === start ? ' active' : '');
+      btn.textContent = `${start}-${end}`;
+      btn.onclick = () => { currentRangeStart = start; renderTabs(); renderGrid(); };
+      tabs.appendChild(btn);
+    }
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('level-grid');
+    grid.innerHTML = '';
+    for (let i = currentRangeStart; i < currentRangeStart + 50; i++) {
+      const btn = document.createElement('button');
+      const isUnlocked = i <= unlocked;
+      const isCleared = cleared.includes(i);
+      btn.className = 'lvl-btn' + (isCleared ? ' cleared' : (!isUnlocked ? ' locked' : ''));
+      btn.textContent = isCleared ? `${i} ✓` : (isUnlocked ? `${i}` : `🔒`);
+      if (isUnlocked) btn.onclick = () => startLevel(i);
+      grid.appendChild(btn);
+    }
+  }
+
+  function clearArena() {
+    clearInterval(spawnTimer);
+    spawnTimer = null;
+    activeTargets.forEach(t => {
+      clearTimeout(t.timer);
+      t.el.remove();
+    });
+    activeTargets = [];
+  }
+
+  function openLevels() {
+    roundId++;
+    active = false;
+    clearArena();
+    resultScreen.classList.add('hidden');
+    menuScreen.classList.remove('hidden');
+    currentRangeStart = Math.floor((unlocked - 1) / 50) * 50 + 1;
+    renderTabs();
+    renderGrid();
+  }
+
+  function startLevel(lvl) {
+    roundId++;
+    const thisRound = roundId;
+    currentLevel = lvl;
+    const cfg = getLevelConfig(lvl);
+    hits = 0;
+    goal = cfg.targetGoal;
+    lives = cfg.maxLives;
+    active = true;
+
+    menuScreen.classList.add('hidden');
+    resultScreen.classList.add('hidden');
+    clearArena();
+    updateHUD(cfg);
+
+    spawnTarget(cfg, thisRound);
+    spawnTimer = setInterval(() => {
+      if (!active || thisRound !== roundId) return;
+      if (activeTargets.length < 3) spawnTarget(cfg, thisRound);
+    }, cfg.spawnMs);
+  }
+
+  function updateHUD(cfg) {
+    document.getElementById('hud-lvl').textContent = cfg.isBoss ? `BOSS ${currentLevel}` : `LVL ${currentLevel}`;
+    document.getElementById('hud-hits').textContent = `${hits}/${goal}`;
+    document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, lives));
+  }
+
+  function spawnTarget(cfg, thisRound) {
+    if (!active || thisRound !== roundId) return;
+    const rect = arena.getBoundingClientRect();
+    const pad = cfg.size + 14;
+    const x = pad + Math.random() * Math.max(10, rect.width - pad * 2);
+    const y = pad + Math.random() * Math.max(10, rect.height - pad * 2);
+    const isDecoy = Math.random() < cfg.decoyChance;
+
+    const el = document.createElement('div');
+    el.className = 'target ' + (isDecoy ? 'target-decoy' : 'target-enemy');
+    el.style.width = cfg.size + 'px';
+    el.style.height = cfg.size + 'px';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+
+    let done = false;
+    const entry = { el, timer: null };
+
+    const cleanup = (penalty, reason) => {
+      if (done || thisRound !== roundId) return;
+      done = true;
+      clearTimeout(entry.timer);
+      el.remove();
+      activeTargets = activeTargets.filter(item => item !== entry);
+
+      if (penalty && active) {
+        lives--;
+        updateHUD(cfg);
+        if (lives <= 0) endLevel(false, reason);
+      }
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!active || done || thisRound !== roundId) return;
+
+      if (isDecoy) {
+        cleanup(true, `Hit a blue decoy on Level ${currentLevel} (${hits}/${goal} hits).`);
+      } else {
+        showHitFx(e.clientX - rect.left, e.clientY - rect.top);
+        hits++;
+        updateHUD(cfg);
+        cleanup(false, '');
+        if (hits >= goal) endLevel(true, '');
+      }
+    }, { passive: false });
+
+    arena.appendChild(el);
+    activeTargets.push(entry);
+
+    if (cfg.moves && !isDecoy) {
+      el.style.transition = `left ${cfg.lifeMs}ms linear, top ${cfg.lifeMs}ms linear`;
+      setTimeout(() => {
+        if (!done && active && thisRound === roundId) {
+          el.style.left = (pad + Math.random() * Math.max(10, rect.width - pad * 2)) + 'px';
+          el.style.top = (pad + Math.random() * Math.max(10, rect.height - pad * 2)) + 'px';
+        }
+      }, 40);
+    }
+
+    entry.timer = setTimeout(() => {
+      cleanup(!isDecoy, `Targets expired on Level ${currentLevel} (${hits}/${goal} hits).`);
+    }, cfg.lifeMs);
+  }
+
+  function showHitFx(x, y) {
+    const fx = document.createElement('div');
+    fx.className = 'hit-fx';
+    fx.style.left = x + 'px';
+    fx.style.top = y + 'px';
+    arena.appendChild(fx);
+    setTimeout(() => fx.remove(), 260);
+  }
+
+  function endLevel(win, reason) {
+    if (!active) return;
+    active = false;
+    clearArena();
+
+    const title = document.getElementById('result-title');
+    const msg = document.getElementById('result-msg');
+    const btnNext = document.getElementById('btn-next');
+
+    if (win) {
+      if (!cleared.includes(currentLevel)) {
+        cleared.push(currentLevel);
+        localStorage.setItem('qs_cleared', JSON.stringify(cleared));
+      }
+      if (currentLevel >= unlocked && unlocked < TOTAL_LEVELS) {
+        unlocked = currentLevel + 1;
+        localStorage.setItem('qs_unlocked', String(unlocked));
+      }
+      title.textContent = 'MISSION PASSED';
+      title.style.color = '#4ade80';
+      msg.textContent = `Level ${currentLevel} cleared (${hits}/${goal} hits)!`;
+      btnNext.classList.remove('hidden');
+      btnNext.textContent = currentLevel < TOTAL_LEVELS ? `PLAY LEVEL ${currentLevel + 1}` : 'ALL 300 CLEARED!';
+    } else {
+      title.textContent = 'MISSION FAILED';
+      title.style.color = '#f87171';
+      msg.textContent = reason || `Ended at ${hits}/${goal} hits on Level ${currentLevel}.`;
+      btnNext.classList.add('hidden');
+    }
+    resultScreen.classList.remove('hidden');
+  }
+
+  function playNext() {
+    if (currentLevel < TOTAL_LEVELS) startLevel(currentLevel + 1);
+    else openLevels();
+  }
+  function retryLevel() { startLevel(currentLevel); }
+
+  openLevels();
+</script>
+</body>
+</html>
