@@ -3,31 +3,39 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#0a0e14">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.json">
-<title>QUICK SCOPE — 300 Levels</title>
+<title>QUICK SCOPE — 200 Levels</title>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; padding: 0; background: #0a0e14; color: #e2e8f0;
     font-family: system-ui, -apple-system, sans-serif;
-    overflow: hidden; height: 100vh; display: flex; flex-direction: column;
+    overflow: hidden; height: 100dvh; display: flex; flex-direction: column;
   }
   #hud {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 14px; background: #111827; border-bottom: 1px solid #1f2937;
-    font-size: 13px; font-weight: 700; z-index: 10;
+    padding: 8px 12px; background: #111827; border-bottom: 1px solid #1f2937;
+    font-size: 12px; font-weight: 700; z-index: 10; gap: 6px;
   }
+  .hud-left, .hud-stats { display: flex; gap: 8px; align-items: center; }
   .btn-small {
     background: #1f2937; color: #f8fafc; border: 1px solid #374151;
-    padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;
+    padding: 6px 9px; border-radius: 6px; font-size: 11px; font-weight: 700;
   }
-  .hud-stats { display: flex; gap: 10px; align-items: center; }
   .stat-red { color: #f87171; }
   .stat-green { color: #4ade80; }
   .stat-amber { color: #fbbf24; }
+  .stat-cyan { color: #38bdf8; }
+
+  #combo-bar {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    font-size: 13px; font-weight: 900; letter-spacing: 1px;
+    padding: 4px 12px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid #38bdf8;
+    color: #38bdf8; pointer-events: none; z-index: 12;
+    opacity: 0; transition: opacity 0.15s, transform 0.15s;
+  }
+  #combo-bar.show { opacity: 1; }
+  #combo-bar.hot { border-color: #fbbf24; color: #fde047; transform: translateX(-50%) scale(1.08); }
 
   #arena {
     flex: 1; position: relative;
@@ -40,6 +48,14 @@
   #arena::before { top: 50%; left: 0; right: 0; height: 1px; }
   #arena::after { left: 50%; top: 0; bottom: 0; width: 1px; }
 
+  .shake { animation: shake 0.18s linear; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-5px, 3px); }
+    50% { transform: translate(5px, -3px); }
+    75% { transform: translate(-3px, -2px); }
+  }
+
   .target {
     position: absolute; border-radius: 50%; transform: translate(-50%, -50%);
     touch-action: none;
@@ -47,7 +63,17 @@
   .target-enemy {
     background: radial-gradient(circle, #ef4444 0%, #ef4444 25%, #fff 26%, #fff 45%, #ef4444 46%, #7f1d1d 100%);
     border: 2px solid #fca5a5;
-    box-shadow: 0 0 18px rgba(239, 68, 68, 0.75);
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.78);
+  }
+  .target-gold {
+    background: radial-gradient(circle, #fef08a 0%, #f59e0b 45%, #78350f 100%);
+    border: 2px solid #fef9c3;
+    box-shadow: 0 0 22px rgba(251, 191, 36, 0.95);
+    animation: goldPulse 0.45s ease-in-out infinite alternate;
+  }
+  @keyframes goldPulse {
+    from { transform: translate(-50%, -50%) scale(0.95); }
+    to { transform: translate(-50%, -50%) scale(1.08); }
   }
   .target-decoy {
     background: radial-gradient(circle, #3b82f6 0%, #1d4ed8 60%, #0f172a 100%);
@@ -60,8 +86,17 @@
     transform: translate(-50%, -50%) scale(0.4); opacity: 1;
     animation: pop 0.25s ease-out forwards;
   }
+  .hit-fx.gold { border-color: #fde047; }
+  .pop-text {
+    position: absolute; font-size: 14px; font-weight: 900; pointer-events: none;
+    transform: translate(-50%, -50%); animation: floatUp 0.55s ease-out forwards;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); z-index: 11;
+  }
   @keyframes pop {
-    to { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+    to { transform: translate(-50%, -50%) scale(1.7); opacity: 0; }
+  }
+  @keyframes floatUp {
+    to { transform: translate(-50%, -170%); opacity: 0; }
   }
 
   .overlay {
@@ -70,23 +105,108 @@
     padding: 20px; z-index: 20; text-align: center;
   }
   .hidden { display: none !important; }
-  h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: 2px; color: #38bdf8; }
-  .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 16px; }
-  .btn-primary {
-    background: #0284c7; color: #fff; border: none; padding: 14px 28px;
-    border-radius: 10px; font-size: 16px; font-weight: 800; letter-spacing: 1px;
-    margin: 6px; min-width: 200px;
+
+  #intro-screen {
+    background:
+      radial-gradient(circle at 50% 24%, rgba(239, 68, 68, 0.22) 0%, rgba(10, 14, 20, 0) 48%),
+      radial-gradient(circle at 50% 80%, rgba(56, 189, 248, 0.16) 0%, rgba(7, 10, 15, 0.98) 65%),
+      #070a0f;
+    justify-content: space-between;
+    padding: 26px 20px 16px;
   }
+  .intro-top {
+    display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 360px;
+  }
+  .badge {
+    font-size: 10px; font-weight: 800; letter-spacing: 1.8px;
+    color: #fbbf24; background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 16px;
+  }
+  .scope-emblem {
+    position: relative; width: 88px; height: 88px; border-radius: 50%;
+    border: 4px solid #ef4444;
+    box-shadow: 0 0 28px rgba(239, 68, 68, 0.45), inset 0 0 18px rgba(56, 189, 248, 0.25);
+    margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: center;
+    animation: reticlePulse 2.2s ease-in-out infinite;
+  }
+  .scope-emblem::before, .scope-emblem::after {
+    content: ""; position: absolute; background: #38bdf8;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+  }
+  .scope-emblem::before { width: 104px; height: 3px; }
+  .scope-emblem::after { width: 3px; height: 104px; }
+  .scope-dot {
+    width: 14px; height: 14px; border-radius: 50%; background: #ef4444;
+    box-shadow: 0 0 14px #ef4444; z-index: 2;
+  }
+  @keyframes reticlePulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.07); }
+  }
+  #intro-screen h1 {
+    margin: 0; font-size: 35px; font-weight: 900; letter-spacing: 3px;
+    color: #f8fafc; text-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+  }
+  .intro-sub {
+    color: #94a3b8; font-size: 13px; margin: 6px 0 14px; letter-spacing: 0.4px;
+  }
+  .progress-card {
+    width: 100%; background: rgba(17, 24, 39, 0.88);
+    border: 1px solid #1f2937; border-radius: 12px; padding: 11px 14px;
+    margin-bottom: 12px; text-align: left;
+  }
+  .progress-row {
+    display: flex; justify-content: space-between; font-size: 12px; font-weight: 700;
+    color: #cbd5e1; margin-bottom: 7px;
+  }
+  .progress-track {
+    width: 100%; height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden;
+    border: 1px solid #1e293b;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #0284c7, #38bdf8, #4ade80);
+    transition: width 0.35s ease;
+  }
+  .brief {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    width: 100%; max-width: 360px; margin-bottom: 8px;
+  }
+  .brief-box {
+    background: rgba(17, 24, 39, 0.88); border: 1px solid #1f2937;
+    border-radius: 10px; padding: 8px 4px; font-size: 10px; color: #cbd5e1;
+  }
+  .brief-box strong { display: block; font-size: 11px; letter-spacing: 0.5px; margin-bottom: 2px; }
+  .intro-actions {
+    width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center;
+  }
+
+  h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: 2px; color: #38bdf8; }
+  .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 14px; }
+  .btn-primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    color: #fff; border: none; padding: 14px 26px;
+    border-radius: 12px; font-size: 15px; font-weight: 800; letter-spacing: 1.1px;
+    margin: 5px 0; width: 100%; max-width: 320px;
+    box-shadow: 0 6px 20px rgba(2, 132, 199, 0.45);
+  }
+  .btn-primary:disabled, .btn-secondary:disabled { opacity: 0.45; pointer-events: none; }
   .btn-secondary {
     background: #1f2937; color: #e2e8f0; border: 1px solid #374151;
-    padding: 12px 22px; border-radius: 10px; font-size: 14px; font-weight: 700;
-    margin: 6px; min-width: 200px;
+    padding: 12px 20px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    margin: 5px 0; width: 100%; max-width: 320px;
+  }
+  .btn-ghost {
+    background: transparent; color: #64748b; border: none;
+    padding: 8px 14px; font-size: 12px; font-weight: 700; margin-top: 2px;
   }
 
   .tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px; }
   .tab {
     background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
-    padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700;
   }
   .tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
   #level-grid {
@@ -98,40 +218,81 @@
     border: 1px solid #334155; background: #1e293b; color: #f8fafc;
   }
   .lvl-btn.cleared { background: #064e3b; border-color: #10b981; color: #6ee7b7; }
+  .lvl-btn.boss { border-color: #f59e0b; color: #fde047; }
   .lvl-btn.locked { background: #0f172a; border-color: #1e293b; color: #475569; }
 
   #ad-slot {
     height: 54px; background: #090d16; border-top: 1px solid #1e293b;
     display: flex; align-items: center; justify-content: center;
-    overflow: hidden; z-index: 15;
+    overflow: hidden; z-index: 15; flex-shrink: 0;
   }
 </style>
 </head>
 <body>
 
 <div id="hud">
-  <button class="btn-small" onclick="openLevels()">LEVELS</button>
+  <div class="hud-left">
+    <button class="btn-small" onclick="openLevels()">LEVELS</button>
+    <button class="btn-small" id="btn-sfx" onclick="toggleSfx()">SFX</button>
+  </div>
   <div id="hud-lvl" class="stat-amber">LVL 1</div>
   <div class="hud-stats">
     <span id="hud-hits" class="stat-green">0/8</span>
+    <span id="hud-score" class="stat-cyan">0</span>
     <span id="hud-lives" class="stat-red">❤️❤️❤️❤️❤️</span>
   </div>
 </div>
 
 <div id="arena">
-  <div id="menu-screen" class="overlay">
+  <div id="combo-bar">COMBO x2</div>
+
+  <div id="intro-screen" class="overlay">
+    <div class="intro-top">
+      <div class="badge">200 LEVELS • COMBO & BOSS EDITION</div>
+      <div class="scope-emblem"><div class="scope-dot"></div></div>
+      <h1>QUICK SCOPE</h1>
+      <div class="intro-sub">Fast flicks. Build combos. Conquer all 200 stages.</div>
+
+      <div class="progress-card">
+        <div class="progress-row">
+          <span id="intro-cleared">0 / 200 Cleared</span>
+          <span id="intro-pct" class="stat-green">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="intro-bar" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="brief">
+        <div class="brief-box"><strong class="stat-red">RED</strong>Hit fast</div>
+        <div class="brief-box"><strong class="stat-amber">GOLD</strong>2x bonus</div>
+        <div class="brief-box"><strong style="color:#60a5fa;">BLUE</strong>Skip decoy</div>
+        <div class="brief-box"><strong class="stat-cyan">BOSS</strong>Lv 100+</div>
+      </div>
+    </div>
+
+    <div class="intro-actions">
+      <button id="btn-continue" class="btn-primary" onclick="startLevel(currentLevel)">PLAY LEVEL 1</button>
+      <button class="btn-secondary" onclick="openLevels()">SELECT LEVEL</button>
+      <button class="btn-ghost" onclick="resetProgress()">Reset Saved Progress</button>
+    </div>
+  </div>
+
+  <div id="menu-screen" class="overlay hidden">
     <h1>QUICK SCOPE</h1>
-    <div id="tier-label" class="subtitle">300 Tactical Reflex Levels</div>
+    <div id="tier-label" class="subtitle">200 High-Intensity Reflex Levels</div>
     <div class="tabs" id="tier-tabs"></div>
     <div id="level-grid"></div>
+    <button class="btn-secondary" onclick="openIntro()">TITLE SCREEN</button>
   </div>
 
   <div id="result-screen" class="overlay hidden">
     <h1 id="result-title">MISSION PASSED</h1>
     <div id="result-msg" class="subtitle">Level 1 Cleared!</div>
-    <button id="btn-next" class="btn-primary" onclick="playNext()">NEXT LEVEL</button>
-    <button class="btn-secondary" onclick="retryLevel()">RETRY LEVEL</button>
-    <button class="btn-secondary" onclick="openLevels()">ALL LEVELS</button>
+    <button id="btn-next" class="btn-primary result-btn" onclick="playNext()">NEXT LEVEL</button>
+    <button id="btn-retry" class="btn-secondary result-btn" onclick="retryLevel()">REPLAY LEVEL</button>
+    <button id="btn-all" class="btn-secondary result-btn" onclick="openLevels()">ALL LEVELS</button>
+    <button id="btn-title" class="btn-ghost result-btn" onclick="openIntro()">TITLE SCREEN</button>
   </div>
 </div>
 
@@ -150,40 +311,105 @@
 </div>
 
 <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
-
-  const TOTAL_LEVELS = 300;
-  let unlocked = parseInt(localStorage.getItem('qs_unlocked') || '1', 10);
-  let cleared = JSON.parse(localStorage.getItem('qs_cleared') || '[]');
-  let currentLevel = 1;
+  const TOTAL_LEVELS = 200;
+  let unlocked = Math.min(TOTAL_LEVELS, Math.max(1, parseInt(localStorage.getItem('qs_unlocked') || '1', 10)));
+  let cleared = JSON.parse(localStorage.getItem('qs_cleared') || '[]').filter(n => n >= 1 && n <= TOTAL_LEVELS);
+  let bestScore = parseInt(localStorage.getItem('qs_best') || '0', 10);
+  let currentLevel = Math.min(TOTAL_LEVELS, Math.max(1, unlocked));
   let currentRangeStart = 1;
   let roundId = 0;
 
-  let hits = 0, goal = 8, lives = 5, active = false;
-  let spawnTimer = null, activeTargets = [];
+  let hits = 0, goal = 8, lives = 5, score = 0, combo = 0, active = false;
+  let spawnTimer = null, activeTargets = [], unlockBtnsTimer = null;
+  let sfxOn = localStorage.getItem('qs_sfx') !== '0';
+  let audioCtx = null;
 
   const arena = document.getElementById('arena');
+  const introScreen = document.getElementById('intro-screen');
   const menuScreen = document.getElementById('menu-screen');
   const resultScreen = document.getElementById('result-screen');
+  const comboBar = document.getElementById('combo-bar');
+  const sfxBtn = document.getElementById('btn-sfx');
+
+  function updateSfxBtn() {
+    sfxBtn.textContent = sfxOn ? 'SFX ON' : 'SFX OFF';
+  }
+  function toggleSfx() {
+    sfxOn = !sfxOn;
+    localStorage.setItem('qs_sfx', sfxOn ? '1' : '0');
+    updateSfxBtn();
+  }
+  function beep(freq, dur, type = 'sine', vol = 0.08) {
+    if (!sfxOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.value = vol;
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
 
   function getLevelConfig(lvl) {
-    const size = Math.max(38, 74 - lvl * 0.11);
-    const lifeMs = Math.max(1200, 2800 - lvl * 4.5);
-    const spawnMs = Math.max(650, 1400 - lvl * 2.0);
-    const targetGoal = Math.min(25, 8 + Math.floor(lvl / 18));
-    const decoyChance = lvl > 25 ? Math.min(0.3, (lvl - 25) * 0.0012) : 0;
-    const isBoss = (lvl >= 220 && lvl % 10 === 0);
+    const isBoss = (lvl >= 100 && lvl % 10 === 0);
+    const size = Math.max(36, 72 - lvl * 0.16);
+    const lifeMs = Math.max(1050, 2600 - lvl * 7.2);
+    const spawnMs = Math.max(520, 1280 - lvl * 3.4);
+    const targetGoal = Math.min(26, 8 + Math.floor(lvl / 12) + (isBoss ? 4 : 0));
+    const decoyChance = lvl > 12 ? Math.min(0.32, (lvl - 12) * 0.0017) : 0;
+    const goldChance = lvl > 5 ? 0.14 : 0.1;
     const maxLives = isBoss ? 3 : 5;
-    const moves = lvl > 50;
-    return { size, lifeMs, spawnMs, targetGoal, decoyChance, maxLives, moves, isBoss };
+    const moves = lvl > 25;
+    const maxOnScreen = lvl > 80 ? 4 : 3;
+    return { size, lifeMs, spawnMs, targetGoal, decoyChance, goldChance, maxLives, moves, isBoss, maxOnScreen };
+  }
+
+  function hideOverlays() {
+    introScreen.classList.add('hidden');
+    menuScreen.classList.add('hidden');
+    resultScreen.classList.add('hidden');
+  }
+
+  function updateIntro() {
+    const safeUnlocked = Math.min(TOTAL_LEVELS, Math.max(1, unlocked));
+    currentLevel = Math.min(safeUnlocked, Math.max(1, currentLevel));
+    const pct = Math.round((cleared.length / TOTAL_LEVELS) * 100);
+    document.getElementById('intro-cleared').textContent = `${cleared.length} / ${TOTAL_LEVELS} Cleared • Best: ${bestScore.toLocaleString()}`;
+    document.getElementById('intro-pct').textContent = `${pct}%`;
+    document.getElementById('intro-bar').style.width = `${pct}%`;
+    document.getElementById('btn-continue').textContent =
+      cleared.length > 0 ? `PLAY LEVEL ${currentLevel}` : 'PLAY LEVEL 1';
+  }
+
+  function openIntro() {
+    roundId++;
+    active = false;
+    clearArena();
+    hideOverlays();
+    updateIntro();
+    introScreen.classList.remove('hidden');
+  }
+
+  function resetProgress() {
+    unlocked = 1;
+    currentLevel = 1;
+    cleared = [];
+    bestScore = 0;
+    localStorage.setItem('qs_unlocked', '1');
+    localStorage.setItem('qs_cleared', '[]');
+    localStorage.setItem('qs_best', '0');
+    updateIntro();
   }
 
   function renderTabs() {
     const tabs = document.getElementById('tier-tabs');
     tabs.innerHTML = '';
-    for (let start = 1; start <= 251; start += 50) {
+    for (let start = 1; start <= 151; start += 50) {
       const end = start + 49;
       const btn = document.createElement('button');
       btn.className = 'tab' + (currentRangeStart === start ? ' active' : '');
@@ -200,8 +426,9 @@
       const btn = document.createElement('button');
       const isUnlocked = i <= unlocked;
       const isCleared = cleared.includes(i);
-      btn.className = 'lvl-btn' + (isCleared ? ' cleared' : (!isUnlocked ? ' locked' : ''));
-      btn.textContent = isCleared ? `${i} ✓` : (isUnlocked ? `${i}` : `🔒`);
+      const isBoss = (i >= 100 && i % 10 === 0);
+      btn.className = 'lvl-btn' + (isCleared ? ' cleared' : (!isUnlocked ? ' locked' : (isBoss ? ' boss' : '')));
+      btn.textContent = isCleared ? `${i} ✓` : (isUnlocked ? (isBoss ? `★${i}` : `${i}`) : `🔒`);
       if (isUnlocked) btn.onclick = () => startLevel(i);
       grid.appendChild(btn);
     }
@@ -210,6 +437,9 @@
   function clearArena() {
     clearInterval(spawnTimer);
     spawnTimer = null;
+    clearTimeout(unlockBtnsTimer);
+    unlockBtnsTimer = null;
+    comboBar.classList.remove('show', 'hot');
     activeTargets.forEach(t => {
       clearTimeout(t.timer);
       t.el.remove();
@@ -221,7 +451,7 @@
     roundId++;
     active = false;
     clearArena();
-    resultScreen.classList.add('hidden');
+    hideOverlays();
     menuScreen.classList.remove('hidden');
     currentRangeStart = Math.floor((unlocked - 1) / 50) * 50 + 1;
     renderTabs();
@@ -234,26 +464,42 @@
     currentLevel = lvl;
     const cfg = getLevelConfig(lvl);
     hits = 0;
+    score = 0;
+    combo = 0;
     goal = cfg.targetGoal;
     lives = cfg.maxLives;
     active = true;
 
-    menuScreen.classList.add('hidden');
-    resultScreen.classList.add('hidden');
+    hideOverlays();
     clearArena();
     updateHUD(cfg);
 
     spawnTarget(cfg, thisRound);
     spawnTimer = setInterval(() => {
       if (!active || thisRound !== roundId) return;
-      if (activeTargets.length < 3) spawnTarget(cfg, thisRound);
+      if (activeTargets.length < cfg.maxOnScreen) spawnTarget(cfg, thisRound);
     }, cfg.spawnMs);
   }
 
   function updateHUD(cfg) {
-    document.getElementById('hud-lvl').textContent = cfg.isBoss ? `BOSS ${currentLevel}` : `LVL ${currentLevel}`;
+    document.getElementById('hud-lvl').textContent = cfg.isBoss ? `★BOSS ${currentLevel}` : `LVL ${currentLevel}`;
     document.getElementById('hud-hits').textContent = `${hits}/${goal}`;
+    document.getElementById('hud-score').textContent = `${score}`;
     document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, lives));
+    if (combo >= 2) {
+      comboBar.textContent = `COMBO x${combo}`;
+      comboBar.classList.add('show');
+      if (combo >= 5) comboBar.classList.add('hot');
+      else comboBar.classList.remove('hot');
+    } else {
+      comboBar.classList.remove('show', 'hot');
+    }
+  }
+
+  function shakeArena() {
+    arena.classList.remove('shake');
+    void arena.offsetWidth;
+    arena.classList.add('shake');
   }
 
   function spawnTarget(cfg, thisRound) {
@@ -262,12 +508,16 @@
     const pad = cfg.size + 14;
     const x = pad + Math.random() * Math.max(10, rect.width - pad * 2);
     const y = pad + Math.random() * Math.max(10, rect.height - pad * 2);
-    const isDecoy = Math.random() < cfg.decoyChance;
+
+    const roll = Math.random();
+    const isDecoy = roll < cfg.decoyChance;
+    const isGold = !isDecoy && roll < (cfg.decoyChance + cfg.goldChance);
 
     const el = document.createElement('div');
-    el.className = 'target ' + (isDecoy ? 'target-decoy' : 'target-enemy');
-    el.style.width = cfg.size + 'px';
-    el.style.height = cfg.size + 'px';
+    el.className = 'target ' + (isDecoy ? 'target-decoy' : (isGold ? 'target-gold' : 'target-enemy'));
+    const sz = isGold ? Math.max(32, cfg.size - 6) : cfg.size;
+    el.style.width = sz + 'px';
+    el.style.height = sz + 'px';
     el.style.left = x + 'px';
     el.style.top = y + 'px';
 
@@ -282,7 +532,10 @@
       activeTargets = activeTargets.filter(item => item !== entry);
 
       if (penalty && active) {
+        combo = 0;
         lives--;
+        shakeArena();
+        beep(150, 0.14, 'sawtooth', 0.08);
         updateHUD(cfg);
         if (lives <= 0) endLevel(false, reason);
       }
@@ -293,11 +546,20 @@
       e.stopPropagation();
       if (!active || done || thisRound !== roundId) return;
 
+      const fxX = e.clientX - rect.left;
+      const fxY = e.clientY - rect.top;
+
       if (isDecoy) {
+        showPopText(fxX, fxY, 'DECOY!', '#60a5fa');
         cleanup(true, `Hit a blue decoy on Level ${currentLevel} (${hits}/${goal} hits).`);
       } else {
-        showHitFx(e.clientX - rect.left, e.clientY - rect.top);
+        combo++;
+        const pts = (isGold ? 200 : 100) * Math.min(5, Math.max(1, combo));
+        score += pts;
         hits++;
+        showHitFx(fxX, fxY, isGold);
+        showPopText(fxX, fxY, isGold ? `GOLD +${pts}` : `+${pts}`, isGold ? '#fde047' : '#4ade80');
+        beep(isGold ? 880 : 520 + Math.min(300, combo * 28), 0.07, isGold ? 'triangle' : 'square', 0.05);
         updateHUD(cfg);
         cleanup(false, '');
         if (hits >= goal) endLevel(true, '');
@@ -308,7 +570,8 @@
     activeTargets.push(entry);
 
     if (cfg.moves && !isDecoy) {
-      el.style.transition = `left ${cfg.lifeMs}ms linear, top ${cfg.lifeMs}ms linear`;
+      const moveMs = isGold ? Math.round(cfg.lifeMs * 0.72) : cfg.lifeMs;
+      el.style.transition = `left ${moveMs}ms linear, top ${moveMs}ms linear`;
       setTimeout(() => {
         if (!done && active && thisRound === roundId) {
           el.style.left = (pad + Math.random() * Math.max(10, rect.width - pad * 2)) + 'px';
@@ -317,18 +580,30 @@
       }, 40);
     }
 
+    const ttl = isGold ? Math.round(cfg.lifeMs * 0.72) : cfg.lifeMs;
     entry.timer = setTimeout(() => {
-      cleanup(!isDecoy, `Targets expired on Level ${currentLevel} (${hits}/${goal} hits).`);
-    }, cfg.lifeMs);
+      cleanup(!isDecoy && !isGold, `Targets expired on Level ${currentLevel} (${hits}/${goal} hits).`);
+    }, ttl);
   }
 
-  function showHitFx(x, y) {
+  function showHitFx(x, y, gold) {
     const fx = document.createElement('div');
-    fx.className = 'hit-fx';
+    fx.className = 'hit-fx' + (gold ? ' gold' : '');
     fx.style.left = x + 'px';
     fx.style.top = y + 'px';
     arena.appendChild(fx);
     setTimeout(() => fx.remove(), 260);
+  }
+
+  function showPopText(x, y, text, color) {
+    const el = document.createElement('div');
+    el.className = 'pop-text';
+    el.textContent = text;
+    el.style.color = color;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    arena.appendChild(el);
+    setTimeout(() => el.remove(), 560);
   }
 
   function endLevel(win, reason) {
@@ -336,11 +611,19 @@
     active = false;
     clearArena();
 
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('qs_best', String(bestScore));
+    }
+
     const title = document.getElementById('result-title');
     const msg = document.getElementById('result-msg');
     const btnNext = document.getElementById('btn-next');
+    const resultBtns = document.querySelectorAll('.result-btn');
 
     if (win) {
+      beep(660, 0.1, 'triangle', 0.08);
+      setTimeout(() => beep(880, 0.16, 'triangle', 0.08), 110);
       if (!cleared.includes(currentLevel)) {
         cleared.push(currentLevel);
         localStorage.setItem('qs_cleared', JSON.stringify(cleared));
@@ -351,16 +634,22 @@
       }
       title.textContent = 'MISSION PASSED';
       title.style.color = '#4ade80';
-      msg.textContent = `Level ${currentLevel} cleared (${hits}/${goal} hits)!`;
+      msg.textContent = `Level ${currentLevel} cleared! Score: ${score.toLocaleString()} • Best: ${bestScore.toLocaleString()}`;
       btnNext.classList.remove('hidden');
-      btnNext.textContent = currentLevel < TOTAL_LEVELS ? `PLAY LEVEL ${currentLevel + 1}` : 'ALL 300 CLEARED!';
+      btnNext.textContent = currentLevel < TOTAL_LEVELS ? `NEXT: LEVEL ${currentLevel + 1}` : 'ALL 200 CLEARED!';
     } else {
+      beep(180, 0.25, 'sawtooth', 0.09);
       title.textContent = 'MISSION FAILED';
       title.style.color = '#f87171';
-      msg.textContent = reason || `Ended at ${hits}/${goal} hits on Level ${currentLevel}.`;
+      msg.textContent = reason || `Ended at ${hits}/${goal} hits (Score: ${score.toLocaleString()}).`;
       btnNext.classList.add('hidden');
     }
+
+    resultBtns.forEach(b => b.disabled = true);
     resultScreen.classList.remove('hidden');
+    unlockBtnsTimer = setTimeout(() => {
+      resultBtns.forEach(b => b.disabled = false);
+    }, 500);
   }
 
   function playNext() {
@@ -369,8 +658,8 @@
   }
   function retryLevel() { startLevel(currentLevel); }
 
-  openLevels();
+  updateSfxBtn();
+  openIntro();
 </script>
 </body>
 </html>
-
